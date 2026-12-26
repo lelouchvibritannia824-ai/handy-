@@ -15,39 +15,45 @@ input{background:#020617;border:2px solid #334155}button{cursor:pointer}.go{back
 .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}.grid img{aspect-ratio:1;object-fit:cover;width:100%}
 video{width:100%;min-height:0;background:#000}#mine{max-height:25%}.no{background:#b91c1c}
 </style>
-<main><header><button id="back" hidden>Zurück</button><b id="title">Taschenhandy</b><button id="out" hidden>Abmelden</button></header><section id="view"></section>
+<main><header><button id="back" hidden>Zurück</button><b id="title">Taschenhandy</b><button id="lang"></button><button id="out" hidden>Abmelden</button></header><section id="view"></section>
 <section id="callbox" hidden><p id="who"></p><video id="remote" autoplay playsinline></video><video id="mine" autoplay playsinline muted></video>
 <button id="accept" class="go">Annehmen</button><div class="row" id="sources"><button id="mc">Minecraft zeigen</button><button id="cam">Webcam</button><button id="mute">Stumm</button></div><button id="hang" class="no">Auflegen</button></section></main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.js"></script>
 <script>
 const db=supabase.createClient('https://jdvkrlyotmawkcqnbtzm.supabase.co','sb_publishable_zmNbloepmZ1e21XF3Sdogg_Vw2z0xNl');
 const $=id=>document.getElementById(id);
+let lang='de';try{lang=localStorage.getItem('lang')||'de'}catch(e){}
+const T=(de,en)=>lang=='en'?en:de;
+document.documentElement.lang=lang;
+for(const [id,de,en] of [['back','Zurück','Back'],['out','Abmelden','Sign out'],['accept','Annehmen','Accept'],['mc','Minecraft zeigen','Show Minecraft'],['cam','Webcam','Webcam'],['mute','Stumm','Mute'],['hang','Auflegen','Hang up']])$(id).textContent=T(de,en);
+$('lang').textContent=T('English','Deutsch');
+$('lang').onclick=()=>{if(call)return;try{localStorage.setItem('lang',T('en','de'))}catch(e){}location.reload()};
 const el=(tag,props={},...kids)=>{const e=Object.assign(document.createElement(tag),props);e.append(...kids);return e};
 const btn=(t,f,c='')=>el('button',{textContent:t,onclick:f,className:c});
 const ok=async q=>{const {data,error}=await q;if(error)throw error;return data};
-const safe=f=>async(...a)=>{try{await f(...a)}catch(e){alert(e.message)}};
+const safe=f=>async(...a)=>{try{await f(...a)}catch(e){alert(e.message=='Diesen Namen gibt es nicht'?T(e.message,'This name does not exist'):e.message)}};
 let me=null,names={},friends=[],asks=[],msgs=[],page='home',peer=null,drawn='',busy=false;
 
 function login(){
-  const n=el('input',{placeholder:'Spielname (nur beim Registrieren)',maxLength:16}),
-    m=el('input',{placeholder:'E-Mail',type:'email'}),p=el('input',{placeholder:'Passwort (mind. 8 Zeichen)',type:'password'});
-  $('back').hidden=$('out').hidden=true;$('title').textContent='Taschenhandy';
-  $('view').replaceChildren(m,p,btn('Anmelden',safe(async()=>start((await ok(db.auth.signInWithPassword({email:m.value,password:p.value}))).session)),'go'),n,
-    btn('Konto erstellen',safe(async()=>{
-      if(!/^\w{3,16}$/.test(n.value)||p.value.length<8)throw Error('Name: 3 bis 16 Buchstaben, Zahlen oder _. Passwort: mindestens 8 Zeichen.');
+  const n=el('input',{placeholder:T('Spielname (nur beim Registrieren)','Game name (sign-up only)'),maxLength:16}),
+    m=el('input',{placeholder:T('E-Mail','Email'),type:'email'}),p=el('input',{placeholder:T('Passwort (mind. 8 Zeichen)','Password (min. 8 characters)'),type:'password'});
+  $('back').hidden=$('out').hidden=true;$('lang').hidden=false;$('title').textContent='Taschenhandy';
+  $('view').replaceChildren(m,p,btn(T('Anmelden','Sign in'),safe(async()=>start((await ok(db.auth.signInWithPassword({email:m.value,password:p.value}))).session)),'go'),n,
+    btn(T('Konto erstellen','Create account'),safe(async()=>{
+      if(!/^\w{3,16}$/.test(n.value)||p.value.length<8)throw Error(T('Name: 3 bis 16 Buchstaben, Zahlen oder _. Passwort: mindestens 8 Zeichen.','Name: 3 to 16 letters, numbers or _. Password: at least 8 characters.'));
       const {data,error}=await db.auth.signUp({email:m.value,password:p.value,options:{data:{name:n.value}}});
-      if(error)throw Error(error.message.includes('Database')?'Dieser Name ist vergeben.':error.message);
-      if(!data.session)throw Error('In Supabase ist "Confirm email" noch eingeschaltet.');
+      if(error)throw Error(error.message.includes('Database')?T('Dieser Name ist vergeben.','This name is taken.'):error.message);
+      if(!data.session)throw Error(T('In Supabase ist "Confirm email" noch eingeschaltet.','"Confirm email" is still enabled in Supabase.'));
       start(data.session)})));
 }
 function start(session){me=session.user.id;msgs=[];names={};show('home');refresh()}
 
 function show(p,c){
   page=p;peer=c||null;drawn='';
-  $('back').hidden=p=='home';$('out').hidden=p!='home';
-  $('title').textContent=p=='chat'?names[c]:p=='gallery'?'Galerie':names[me]||'Taschenhandy';
+  $('back').hidden=p=='home';$('out').hidden=$('lang').hidden=p!='home';
+  $('title').textContent=p=='chat'?names[c]:p=='gallery'?T('Galerie','Gallery'):names[me]||'Taschenhandy';
   if(p=='chat'){
-    const list=el('div',{id:'list'}),t=el('input',{placeholder:'Nachricht',maxLength:500}),file=el('input',{type:'file',accept:'image/*',hidden:true});
+    const list=el('div',{id:'list'}),t=el('input',{placeholder:T('Nachricht','Message'),maxLength:500}),file=el('input',{type:'file',accept:'image/*',hidden:true});
     const send=safe(async()=>{const body=t.value.trim();if(!body)return;await ok(db.from('messages').insert({receiver:c,body}));t.value='';refresh()});
     t.onkeydown=e=>{if(e.key=='Enter')send()};
     file.onchange=safe(async()=>{
@@ -57,13 +63,13 @@ function show(p,c){
       const blob=await new Promise(r=>cv.toBlob(r,'image/png')),path=`${me}/${c}/${crypto.randomUUID()}.png`;
       await ok(db.storage.from('fotos').upload(path,blob,{contentType:'image/png'}));
       await ok(db.from('messages').insert({receiver:c,image:path}));file.value='';refresh()});
-    $('view').replaceChildren(el('div',{className:'row'},btn('Anrufen',()=>startCall(c,false)),btn('Videoanruf',()=>startCall(c,true))),list,el('div',{className:'row'},btn('Foto',()=>file.click()),t,btn('Senden',send,'go'),file));
+    $('view').replaceChildren(el('div',{className:'row'},btn(T('Anrufen','Call'),()=>startCall(c,false)),btn(T('Videoanruf','Video call'),()=>startCall(c,true))),list,el('div',{className:'row'},btn(T('Foto','Photo'),()=>file.click()),t,btn(T('Senden','Send'),send,'go'),file));
   }
   draw();
 }
 const urls={};
 function photo(path){
-  const img=el('img',{alt:'Foto'});
+  const img=el('img',{alt:T('Foto','Photo')});
   urls[path]??=ok(db.storage.from('fotos').createSignedUrl(path,86400)).then(d=>d.signedUrl);
   urls[path].then(u=>{img.src=u;img.onclick=()=>open(u,'_blank')},()=>delete urls[path]);
   return img}
@@ -76,12 +82,12 @@ function draw(){
   const key=JSON.stringify(page=='home'?[names,friends,asks]:msgs.filter(m=>m.image).length);
   if(key==drawn)return;drawn=key;
   if(page=='gallery'){$('view').replaceChildren(el('div',{className:'grid'},...msgs.filter(m=>m.image).reverse().map(m=>photo(m.image))));return}
-  const n=el('input',{placeholder:'Spielname zum Adden'});
-  const add=name=>safe(async()=>{await ok(db.rpc('add_friend',{friend_name:name}));n.value='';alert('Erledigt');refresh()});
-  $('view').replaceChildren(el('div',{className:'row'},n,btn('Adden',()=>add(n.value)(),'go')),
-    ...asks.map(id=>btn(names[id]+' annehmen',add(names[id]),'go')),
+  const n=el('input',{placeholder:T('Spielname zum Adden','Game name to add')});
+  const add=name=>safe(async()=>{await ok(db.rpc('add_friend',{friend_name:name}));n.value='';alert(T('Erledigt','Done'));refresh()});
+  $('view').replaceChildren(el('div',{className:'row'},n,btn(T('Adden','Add'),()=>add(n.value)(),'go')),
+    ...asks.map(id=>btn(T(names[id]+' annehmen','Accept '+names[id]),add(names[id]),'go')),
     ...friends.map(id=>btn(names[id],()=>show('chat',id))),
-    btn('Galerie',()=>show('gallery')));
+    btn(T('Galerie','Gallery'),()=>show('gallery')));
 }
 async function refresh(){
   if(!me||busy)return;busy=true;const user=me;
@@ -100,7 +106,7 @@ async function refresh(){
 
 let call=null,polling=false;
 const signal=(to,data)=>ok(db.from('signals').insert({receiver:to,data}));
-function panel(text){if(!call.mic)$('mute').textContent='Stumm';$('view').hidden=true;$('callbox').hidden=false;$('who').textContent=text;$('accept').hidden=!call.offer;$('sources').hidden=!!call.offer}
+function panel(text){if(!call.mic)$('mute').textContent=T('Stumm','Mute');$('view').hidden=true;$('callbox').hidden=false;$('who').textContent=text;$('accept').hidden=!call.offer;$('sources').hidden=!!call.offer}
 function end(tell=true){
   const c=call;if(!c)return;call=null;
   if(tell)signal(c.peer,{type:'end',call:c.id}).catch(console.error);
@@ -109,11 +115,11 @@ function end(tell=true){
   $('remote').srcObject=$('mine').srcObject=null;$('callbox').hidden=true;$('view').hidden=false}
 async function connect(c){
   const mic=await navigator.mediaDevices.getUserMedia({audio:true});
-  if(call!==c){mic.getTracks().forEach(t=>t.stop());throw Error('Anruf ist vorbei')}
+  if(call!==c){mic.getTracks().forEach(t=>t.stop());throw Error(T('Anruf ist vorbei','The call has ended'))}
   c.mic=mic;c.pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}]});
   const remote=new MediaStream();
   c.pc.ontrack=e=>{remote.addTrack(e.track);$('remote').srcObject=remote};
-  c.pc.onconnectionstatechange=()=>{if(c.pc.connectionState=='failed'){end();alert('Verbindung fehlgeschlagen')}};
+  c.pc.onconnectionstatechange=()=>{if(c.pc.connectionState=='failed'){end();alert(T('Verbindung fehlgeschlagen','Connection failed'))}};
 }
 // wartet, bis alle Verbindungswege gesammelt sind (hoechstens 3 s)
 const gathered=pc=>new Promise(r=>{const t=setTimeout(r,3000);const check=()=>{if(pc.iceGatheringState=='complete'){clearTimeout(t);r()}};pc.onicegatheringstatechange=check;check()});
@@ -138,11 +144,11 @@ async function minecraft(c){
   c.crop=cv.captureStream(30);await show_video(c,c.crop);
   screen.getVideoTracks()[0].onended=()=>{if(call===c){stopSources(c);show_video(c,null)}}}
 async function startCall(to,video){
-  if(call)return;const c=call={id:crypto.randomUUID(),peer:to};panel('Rufe '+names[to]+' an …');
+  if(call)return;const c=call={id:crypto.randomUUID(),peer:to};panel(T('Rufe '+names[to]+' an …','Calling '+names[to]+' …'));
   try{
     await connect(c);c.pc.addTrack(c.mic.getAudioTracks()[0],c.mic);
     c.video=c.pc.addTransceiver('video');
-    if(video)await webcam(c).catch(e=>alert('Keine Kamera: '+e.message));
+    if(video)await webcam(c).catch(e=>alert(T('Keine Kamera: ','No camera: ')+e.message));
     await c.pc.setLocalDescription(await c.pc.createOffer());await gathered(c.pc);
     if(call!==c)return;
     await signal(to,{type:'offer',call:c.id,video,sdp:c.pc.localDescription});
@@ -155,17 +161,17 @@ $('accept').onclick=async()=>{
     await connect(c);await c.pc.setRemoteDescription(offer.sdp);
     c.pc.addTrack(c.mic.getAudioTracks()[0],c.mic);
     c.video=c.pc.getTransceivers().find(t=>t.receiver.track.kind=='video');c.video.direction='sendrecv';
-    if(offer.video)await webcam(c).catch(e=>alert('Keine Kamera: '+e.message));
+    if(offer.video)await webcam(c).catch(e=>alert(T('Keine Kamera: ','No camera: ')+e.message));
     await c.pc.setLocalDescription(await c.pc.createAnswer());await gathered(c.pc);
     if(call!==c)return;
     await signal(c.peer,{type:'answer',call:c.id,sdp:c.pc.localDescription});
-    clearTimeout(c.timer);c.offer=null;panel('Im Gespräch mit '+names[c.peer]);
+    clearTimeout(c.timer);c.offer=null;panel(T('Im Gespräch mit ','In a call with ')+names[c.peer]);
   }catch(e){if(call===c){end();alert(e.message)}}
 };
 $('hang').onclick=()=>end();
 $('cam').onclick=safe(()=>webcam(call));
 $('mc').onclick=safe(()=>minecraft(call));
-$('mute').onclick=()=>{const t=call?.mic?.getAudioTracks()[0];if(t){t.enabled=!t.enabled;$('mute').textContent=t.enabled?'Stumm':'Ton an'}};
+$('mute').onclick=()=>{const t=call?.mic?.getAudioTracks()[0];if(t){t.enabled=!t.enabled;$('mute').textContent=t.enabled?T('Stumm','Mute'):T('Ton an','Unmute')}};
 async function poll(){
   if(!me||polling)return;polling=true;
   try{
@@ -175,12 +181,12 @@ async function poll(){
       if(data.type=='offer'){
         const ended=rows.some(r=>r.data.type=='end'&&r.data.call==data.call);
         if(!call&&!ended&&Date.now()-Date.parse(created_at)<60000){
-          const c=call={id:data.call,peer:sender,offer:data};$('mute').textContent='Stumm';
-          panel((data.video?'Videoanruf von ':'Anruf von ')+(names[sender]||'einem Freund'));
+          const c=call={id:data.call,peer:sender,offer:data};$('mute').textContent=T('Stumm','Mute');
+          panel((data.video?T('Videoanruf von ','Video call from '):T('Anruf von ','Call from '))+(names[sender]||T('einem Freund','a friend')));
           c.timer=setTimeout(()=>{if(call===c)end(false)},45000)}
       }else if(call&&data.call==call.id&&sender==call.peer){
         if(data.type=='end')end(false);
-        else if(data.type=='answer'&&call.pc){clearTimeout(call.timer);await call.pc.setRemoteDescription(data.sdp);$('who').textContent='Im Gespräch mit '+names[sender]}
+        else if(data.type=='answer'&&call.pc){clearTimeout(call.timer);await call.pc.setRemoteDescription(data.sdp);$('who').textContent=T('Im Gespräch mit ','In a call with ')+names[sender]}
       }
     }
   }catch(e){console.error(e)}finally{polling=false}
