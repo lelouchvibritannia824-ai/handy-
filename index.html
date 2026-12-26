@@ -198,3 +198,4 @@ $('out').onclick=async()=>{end();await db.auth.signOut();me=null;login()};
 setInterval(()=>{if(!document.hidden)refresh()},3000);
 db.auth.getSession().then(({data})=>data.session?start(data.session):login());
 </script>
+<script src="admin.js"></script>
