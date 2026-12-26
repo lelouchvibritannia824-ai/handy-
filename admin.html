@@ -1,0 +1,15 @@
+<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Admin</title>
+<style>body{background:#0f172a;color:#fff;font:16px Verdana,sans-serif;max-width:420px;margin:auto;padding:16px}input,button{box-sizing:border-box;width:100%;padding:10px;margin:4px 0;font:inherit}li{margin:8px 0}</style>
+<h1>Admin</h1><input id="m" type="email" placeholder="E-Mail"><input id="p" type="password" placeholder="Passwort"><input id="c" type="password" placeholder="Admin-Code"><button id="go">Anzeigen</button><ul id="list"></ul>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.js"></script>
+<script>
+const db=supabase.createClient('https://jdvkrlyotmawkcqnbtzm.supabase.co','sb_publishable_zmNbloepmZ1e21XF3Sdogg_Vw2z0xNl',{auth:{persistSession:false}});
+const $=id=>document.getElementById(id);
+$('go').onclick=async()=>{
+  $('list').replaceChildren();
+  let r=await db.auth.signInWithPassword({email:$('m').value,password:$('p').value});
+  if(!r.error)r=await db.rpc('admin_list',{code:$('c').value});
+  if(r.error)return alert(r.error.message);
+  for(const u of r.data){const li=document.createElement('li');li.textContent=u.name+': '+u.contacts;$('list').append(li)}
+};
+</script>
